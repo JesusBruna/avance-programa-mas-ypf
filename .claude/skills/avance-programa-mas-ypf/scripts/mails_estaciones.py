@@ -19,6 +19,7 @@ from informes_por_estacion import MESES, SIN_FULL, UNIDAD, no_aplica, VOLUMEN, e
 #   "reclamos":   {"931": ["lubricantes_m3"], ...}  -> conceptos cuya revisión se pidió a YPF
 #   "extra_mail": {"888": "texto ..."}               -> línea adicional en "Otros temas"
 RECLAMOS, EXTRA = {}, {}
+MES_OBJ = None  # --mes-objetivo=N: los mínimos son a fin del mes N (no del mes de los datos)
 SIN_MOV = set()  # (boca, concepto) cuyo real no cambió respecto del CSV anterior (--anterior=<csv>)
 
 NOMBRE_MAIL = {
@@ -49,6 +50,10 @@ def main():
         RECLAMOS.update(cfg.get("reclamos", {}))
         EXTRA.update(cfg.get("extra_mail", {}))
     forzar_cerrado = "--cerrado" in sys.argv
+    global MES_OBJ
+    for a in sys.argv:
+        if a.startswith("--mes-objetivo="):
+            MES_OBJ = int(a.split("=", 1)[1])
     for a in sys.argv:
         if a.startswith("--anterior="):
             prev = {(r["boca"], r["concepto"]): r["real"] for r in csv.DictReader(open(a.split("=", 1)[1], encoding="utf-8"))}
@@ -69,8 +74,12 @@ def main():
         dias_sig = calendar.monthrange(yy + (mm == 12), mm % 12 + 1)[1]
         cerrado = forzar_cerrado
         acumulado_trim = (mm - 1) % 3 > 0  # 2.º o 3.º mes del trimestre: tablero acumulado
+        fin_trim = False
+        if MES_OBJ:  # los mínimos del tablero son a fin de otro mes (p. ej. diciembre = cierre del trimestre)
+            mes = MESES[MES_OBJ].lower()
+            acumulado_trim, cerrado, fin_trim = True, False, MES_OBJ % 3 == 0
         sin_mov = {c for (b, c) in SIN_MOV if b == boca}
-        cierre = cerrado or dias_mes - dd <= 3
+        cierre = cerrado or (dias_mes - dd <= 3 and not MES_OBJ)
         hoy = sum(f(r["puntos_obtenidos"]) or 0 for r in rs)
         proy = sum(f(r["puntos_proyectados"]) or 0 for r in rs)
         reclamos = RECLAMOS.get(cod, [])
@@ -96,7 +105,7 @@ def main():
                         nec = f(r.get("ritmo_necesario_dia"))
                         falta = mn - real
                         s = (f"{n}: llevan {fmt(real, c)} {u} en el trimestre y el mínimo acumulado a fin de {mes} es "
-                             f"{fmt(mn, c)} {u}. Les faltan {fmt(falta, c)} {u}: aprox. {es(nec, dec)} {u} por día de acá a fin de mes "
+                             f"{fmt(mn, c)} {u}. Les faltan {fmt(falta, c)} {u}: aprox. {es(nec, dec)} {u} por día de acá a fin de {mes} "
                              f"(en lo que va del trimestre vienen promediando aprox. {es(act, dec)} {u} por día).")
                     elif cierre and proyc >= mn:
                         verbo = "habría cerrado" if cerrado else "cerraría"
@@ -156,13 +165,16 @@ def main():
             otros.append("Todavía faltan la auditoría de imagen y la evaluación de cliente incógnito. Los mínimos son 80 % y 75 % "
                          "y son condición del programa, así que prolijidad, imagen y atención en la playa.")
 
-        estimado = (f"Al {fecha[:5]} llevaban {es(hoy)} puntos y calculo que {mes} cerró en aprox. {es(proy)}"
-                    if cerrado else f"Al {fecha[:5]} llevan {es(hoy)} puntos y, si siguen a este ritmo, {mes} cerraría en aprox. {es(proy)}")
+        if fin_trim:
+            estimado = f"Al {fecha[:5]} llevan {es(hoy)} puntos y, si siguen a este ritmo, el trimestre cerraría en aprox. {es(proy)}"
+        else:
+          estimado = (f"Al {fecha[:5]} llevaban {es(hoy)} puntos y calculo que {mes} cerró en aprox. {es(proy)}"
+                      if cerrado else f"Al {fecha[:5]} llevan {es(hoy)} puntos y, si siguen a este ritmo, {mes} cerraría en aprox. {es(proy)}")
         L = [f"Asunto: Programa +YPF – {nombre} – Avance al {fecha[:5]}", "",
              "Hola, ¿cómo están?", "",
              f"Les paso el avance del +YPF al {fecha[:5]}.", "",
              (f"Les recuerdo que los objetivos son trimestrales: el tablero muestra lo que llevan desde el 1/{3 * ((mm - 1) // 3) + 1} contra lo que "
-              f"hay que tener a fin de {mes}, por eso los volúmenes aparecen en 0 % hasta que pasan el mínimo. "
+              f"hay que tener a fin de {mes}{' (el cierre del trimestre)' if fin_trim else ''}, por eso los volúmenes aparecen en 0 % hasta que pasan el mínimo. "
               if acumulado_trim else
               "Les recuerdo que los volúmenes se van acumulando en el mes, por eso aparecen en 0 % hasta que pasan el mínimo. ") +
              "Cada indicador suma recién cuando se pasa el mínimo.", "",
@@ -170,7 +182,7 @@ def main():
         if bien:
             L += [f"Vienen bien en {lista(bien)}, ¡sigan así!", ""]
         if foco:
-            L += [("Para " + mes_sig if cierre else "Para lo que queda del mes") + ", hay que ponerle foco a:"]
+            L += [("Para " + mes_sig if cierre else ("Para lo que queda del trimestre" if fin_trim else "Para lo que queda del mes")) + ", hay que ponerle foco a:"]
             L += [f"- {x}" for x in foco] + [""]
         L += ["Además:"] + [f"- {x}" for x in otros] + [""]
         L += ["Cualquier cosa me avisan.", "", "Saludos,", "Jesus.-"]

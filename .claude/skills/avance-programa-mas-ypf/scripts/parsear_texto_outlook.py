@@ -23,6 +23,9 @@ import calendar  # noqa: E402
 import datetime as dt  # noqa: E402
 
 
+FIN = None  # fecha de cierre del objetivo (--fin=dd/mm/aaaa); por defecto, fin del mes de los datos
+
+
 def proyectar(r, fecha):
     """Proyección acumulada del TRIMESTRE.
 
@@ -34,14 +37,15 @@ def proyectar(r, fecha):
     d, m, y = map(int, f.split("/"))
     hoy = dt.date(y, m, d)
     ini = dt.date(y, 3 * ((m - 1) // 3) + 1, 1)
-    fin_mes = dt.date(y, m, calendar.monthrange(y, m)[1])
+    fin_mes = FIN or dt.date(y, m, calendar.monthrange(y, m)[1])
     dias_trim = (hoy - ini).days + 1
     dias_total = (fin_mes - ini).days + 1
     restan = max((fin_mes - hoy).days, 1)
     r["dias"] = dias_trim
     r["dias_restantes_mes"] = (fin_mes - hoy).days
     real, mn, mx = r["real"], r["obj_min"], r["obj_max"]
-    if r["acumulable"] and real is not None:
+    # Lubricantes no se proyecta: depende de los pedidos (con fecha límite), no de un ritmo diario.
+    if r["acumulable"] and real is not None and r["concepto"] != "lubricantes_m3":
         r["proyeccion"] = round(real / dias_trim * dias_total, 2)
         r["ritmo_actual_dia"] = round(real / dias_trim, 3)
         r["ritmo_necesario_dia"] = round(max(mn - real, 0) / restan, 3) if mn else None
@@ -127,6 +131,11 @@ def main():
     import csv
     w = csv.DictWriter(sys.stdout, fieldnames=cols, extrasaction="ignore")
     w.writeheader()
+    global FIN
+    for a in sys.argv[2:]:
+        if a.startswith("--fin="):
+            d, m, y = map(int, a.split("=", 1)[1].split("/"))
+            FIN = dt.date(y, m, d)
     archivos = sorted(glob.glob(os.path.join(sys.argv[1], "*.txt")), key=lambda p: int(re.match(r"\d+", os.path.basename(p)).group()))
     for path in archivos:
         nombre, total, d, fecha, fecha_tienda = parse(open(path, encoding="utf-8").read())
