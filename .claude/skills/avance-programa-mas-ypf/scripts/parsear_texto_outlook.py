@@ -83,6 +83,8 @@ def cumpl(real, mn, mx):
 
 
 def normalizar(txt):
+    # Algunas veces el conector devuelve un valor por línea: se unen con doble espacio.
+    txt = re.sub(r"[ \t]*\n[ \t]*", "  ", txt)
     """El conector a veces devuelve números en formato argentino (2.149 / 14,7) y a veces en formato
     inglés (2,149 / 14.7). Si viene en formato argentino, lo pasa a formato inglés."""
     if re.search(r"\d,\d+ %", txt) and not re.search(r"\d\.\d+ %", txt):

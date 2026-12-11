@@ -19,6 +19,7 @@ from informes_por_estacion import MESES, SIN_FULL, UNIDAD, no_aplica, VOLUMEN, e
 #   "reclamos":   {"931": ["lubricantes_m3"], ...}  -> conceptos cuya revisión se pidió a YPF
 #   "extra_mail": {"888": "texto ..."}               -> línea adicional en "Otros temas"
 RECLAMOS, EXTRA = {}, {}
+LUB_CERRADO = False  # --lubricantes-cerrado: ya venció el plazo de pedido de lubricantes
 MES_OBJ = None  # --mes-objetivo=N: los mínimos son a fin del mes N (no del mes de los datos)
 SIN_MOV = set()  # (boca, concepto) cuyo real no cambió respecto del CSV anterior (--anterior=<csv>)
 
@@ -50,7 +51,8 @@ def main():
         RECLAMOS.update(cfg.get("reclamos", {}))
         EXTRA.update(cfg.get("extra_mail", {}))
     forzar_cerrado = "--cerrado" in sys.argv
-    global MES_OBJ
+    global MES_OBJ, LUB_CERRADO
+    LUB_CERRADO = "--lubricantes-cerrado" in sys.argv
     for a in sys.argv:
         if a.startswith("--mes-objetivo="):
             MES_OBJ = int(a.split("=", 1)[1])
@@ -98,6 +100,10 @@ def main():
                     dias = int(r["dias"])
                     dec = 0 if c == "comidas_un" else (2 if c == "lubricantes_m3" else 1)
                     act = real / dias
+                    if c == "lubricantes_m3" and LUB_CERRADO:
+                        otros.append(f"Lubricantes cerró en {fmt(real, c)} m3, abajo del mínimo de {fmt(mn, c)} m3 "
+                                     "(el pedido se podía hacer hasta el 7/12), así que esos 10 puntos no se suman.")
+                        continue
                     if c == "lubricantes_m3":
                         s = (f"{n}: llevan {fmt(real, c)} {u} de un mínimo de {fmt(mn, c)} {u}. "
                              "Acuérdense de que el último día para hacer el pedido es el 7/12.")
@@ -135,6 +141,9 @@ def main():
                 foco.append(s)
             elif est == "ok":
                 bien.append(NOMBRE_MAIL[c])
+            elif est == "sindato" and c == "lubricantes_m3" and LUB_CERRADO:
+                otros.append("Lubricantes no tuvo compras este trimestre (el pedido se podía hacer hasta el 7/12), "
+                             "así que esos 10 puntos no se suman. Para el próximo trimestre hay que planificarlo antes.")
             elif est == "sindato" and c == "lubricantes_m3":
                 otros.append(f"Lubricantes todavía no muestra compras. El último día para hacer el pedido es el 7/12; "
                              f"planifíquenlo para llegar al mínimo de {fmt(mn, c)} m3.")
