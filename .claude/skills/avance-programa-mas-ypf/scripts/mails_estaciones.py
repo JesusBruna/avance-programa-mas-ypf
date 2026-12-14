@@ -20,6 +20,7 @@ from informes_por_estacion import MESES, SIN_FULL, UNIDAD, no_aplica, VOLUMEN, e
 #   "extra_mail": {"888": "texto ..."}               -> línea adicional en "Otros temas"
 RECLAMOS, EXTRA = {}, {}
 LUB_CERRADO = False  # --lubricantes-cerrado: ya venció el plazo de pedido de lubricantes
+DEST = {}  # cód -> destinatarios (references/destinatarios_estaciones.json)
 MES_OBJ = None  # --mes-objetivo=N: los mínimos son a fin del mes N (no del mes de los datos)
 SIN_MOV = set()  # (boca, concepto) cuyo real no cambió respecto del CSV anterior (--anterior=<csv>)
 
@@ -32,6 +33,21 @@ NOMBRE_MAIL = {
 
 def es(v, d=1):
     return f"{v:,.{d}f}".replace(",", "X").replace(".", ",").replace("X", ".")
+
+
+def calif(v):
+    """Comentario para auditoría de imagen / cliente incógnito: hasta 90 % nada; >90 bien; >=94 muy bien; 100 excelente."""
+    if v >= 100:
+        return " ¡Excelente!"
+    if v >= 94:
+        return " ¡Muy bien!"
+    if v > 90:
+        return " Bien."
+    return ""
+
+
+def ordinal(n):
+    return f"{n}.º"
 
 
 def lista(items):
@@ -52,6 +68,9 @@ def main():
         EXTRA.update(cfg.get("extra_mail", {}))
     forzar_cerrado = "--cerrado" in sys.argv
     global MES_OBJ, LUB_CERRADO
+    dpath = os.path.join(os.path.dirname(__file__), "..", "references", "destinatarios_estaciones.json")
+    if os.path.exists(dpath):
+        DEST.update(json.load(open(dpath, encoding="utf-8"))["destinatarios"])
     LUB_CERRADO = "--lubricantes-cerrado" in sys.argv
     for a in sys.argv:
         if a.startswith("--mes-objetivo="):
@@ -67,6 +86,15 @@ def main():
     for r in csv.DictReader(open(src, encoding="utf-8")):
         d[r["boca"]].append(r)
     todos = []
+    pts_hoy = {b: sum(f(r["puntos_obtenidos"]) or 0 for r in v) for b, v in d.items()}
+    pts_proy = {b: sum(f(r["puntos_proyectados"]) or 0 for r in v) for b, v in d.items()}
+    n_est = len(d)
+    prom_hoy = sum(pts_hoy.values()) / n_est
+    prom_proy = sum(pts_proy.values()) / n_est
+
+    def puesto(tabla, b):
+        return 1 + sum(1 for x, v in tabla.items() if v > tabla[b] + 1e-9)
+
     for boca, rs in d.items():
         cod, nombre = boca.split("-")[0], boca.split("-", 1)[1].strip()
         fecha = next(r["fecha"] for r in rs if r["fecha"])
@@ -157,7 +185,7 @@ def main():
         img = next(r for r in rs if r["concepto"] == "auditoria_imagen")
         if f(img["real"]) is not None:
             if f(img["real"]) >= 80:
-                otros.append(f"La auditoría de imagen les dio {es(f(img['real']))} %. ¡Muy bien! (el mínimo es 80 %).")
+                otros.append(f"La auditoría de imagen les dio {es(f(img['real']))} % (el mínimo es 80 %).{calif(f(img['real']))}")
             else:
                 otros.append(f"La auditoría de imagen les dio {es(f(img['real']))} %, por debajo del 80 % que pide el programa. "
                              "Hay que corregirlo, porque es condición para cobrar.")
@@ -169,16 +197,24 @@ def main():
             elif inc_real < 80:
                 otros.append(f"Cliente incógnito les dio {es(inc_real)} %: cumple la condición (75 %) pero no suma puntos (hace falta 80 %).")
             else:
-                otros.append(f"Cliente incógnito les dio {es(inc_real)} %. ¡Muy bien!")
+                otros.append(f"Cliente incógnito les dio {es(inc_real)} % (el mínimo es 75 %).{calif(inc_real)}")
         else:
             otros.append("Todavía faltan la auditoría de imagen y la evaluación de cliente incógnito. Los mínimos son 80 % y 75 % "
                          "y son condición del programa, así que prolijidad, imagen y atención en la playa.")
 
+        ph, pp = puesto(pts_hoy, boca), puesto(pts_proy, boca)
+        comp_hoy = (f" Están en el {ordinal(ph)} lugar de las {n_est} estaciones ACA del programa "
+                    f"(el promedio de la red es {es(prom_hoy)})." if n_est > 1 else "")
+        comp_proy = (f", y quedarían en el {ordinal(pp)} lugar (el promedio proyectado de la red es {es(prom_proy)})"
+                     if n_est > 1 else "")
         if fin_trim:
-            estimado = f"Al {fecha[:5]} llevan {es(hoy)} puntos y, si siguen a este ritmo, el trimestre cerraría en aprox. {es(proy)}"
+            estimado = (f"Al {fecha[:5]} llevan {es(hoy)} puntos.{comp_hoy} Si siguen a este ritmo, el trimestre cerraría en "
+                        f"aprox. {es(proy)} puntos (sin contar lo que todavía no se mide){comp_proy}.")
+        elif cerrado:
+            estimado = f"Al {fecha[:5]} llevaban {es(hoy)} puntos y calculo que {mes} cerró en aprox. {es(proy)}"
         else:
-          estimado = (f"Al {fecha[:5]} llevaban {es(hoy)} puntos y calculo que {mes} cerró en aprox. {es(proy)}"
-                      if cerrado else f"Al {fecha[:5]} llevan {es(hoy)} puntos y, si siguen a este ritmo, {mes} cerraría en aprox. {es(proy)}")
+            estimado = (f"Al {fecha[:5]} llevan {es(hoy)} puntos.{comp_hoy} Si siguen a este ritmo, {mes} cerraría en "
+                        f"aprox. {es(proy)} puntos (sin contar lo que todavía no se mide){comp_proy}.")
         L = [f"Asunto: Programa +YPF – {nombre} – Avance al {fecha[:5]}", "",
              "Hola, ¿cómo están?", "",
              f"Les paso el avance del +YPF al {fecha[:5]}.", "",
@@ -187,7 +223,10 @@ def main():
               if acumulado_trim else
               "Les recuerdo que los volúmenes se van acumulando en el mes, por eso aparecen en 0 % hasta que pasan el mínimo. ") +
              "Cada indicador suma recién cuando se pasa el mínimo.", "",
-             estimado + " (sin contar lo que todavía no se mide).", ""]
+             estimado if estimado.endswith(".") else estimado + " (sin contar lo que todavía no se mide).", ""]
+        para = DEST.get(cod, [])
+        if para:
+            L.insert(1, "Para: " + "; ".join(para))
         if bien:
             L += [f"Vienen bien en {lista(bien)}, ¡sigan así!", ""]
         if foco:

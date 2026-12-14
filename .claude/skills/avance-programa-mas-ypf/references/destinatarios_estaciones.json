@@ -1,0 +1,65 @@
+{
+  "_nota": "Destinatarios del mail de avance a cada estación (tomados de los últimos avances enviados por Jesús, 05/12 y 14/12/2026). Si cambia alguno, actualizalo acá.",
+  "destinatarios": {
+    "887": [
+      "ceres.servicios@gmail.com",
+      "Walter_Carusone@aca.org.ar"
+    ],
+    "888": [
+      "aca.rafaela@gmail.com",
+      "dana_baldo@aca.org.ar"
+    ],
+    "889": [
+      "serviciosdellitoralsrl@gmail.com",
+      "Fernando_DosSantos@aca.org.ar"
+    ],
+    "931": [
+      "us_santa_fe@aca.org.ar",
+      "claudioagioria@gmail.com"
+    ],
+    "1006": [
+      "dep_8966@aca.org.ar",
+      "moncayo_srl@outlook.com",
+      "danilo_campetti@aca.org.ar"
+    ],
+    "1046": [
+      "loramserviciossrl@gmail.com",
+      "us_firmat@aca.org.ar",
+      "danilo_campetti@aca.org.ar"
+    ],
+    "1080": [
+      "palmaguasrl@gmail.com",
+      "Julio_Benitez@aca.org.ar"
+    ],
+    "1082": [
+      "elhonradosrl@hotmail.com",
+      "jesica_pared@aca.org.ar"
+    ],
+    "1089": [
+      "mauricioall@hotmail.com",
+      "elhonradosrl@hotmail.com",
+      "jesica_pared@aca.org.ar"
+    ],
+    "1101": [
+      "lasbanderitas.concordia@gmail.com",
+      "Franco_Ceresa@aca.org.ar"
+    ],
+    "1133": [
+      "serviciosdellitoralsrl@gmail.com",
+      "acalapazsdl@gmail.com",
+      "senilisa@aca.org.ar"
+    ],
+    "1239": [
+      "alduvezsrl@gmail.com",
+      "maria_rodriguez@aca.org.ar"
+    ],
+    "1240": [
+      "maria_girotto@aca.org.ar",
+      "dasilvahnos@gmail.com"
+    ],
+    "3233": [
+      "vencolsrl@gmail.com",
+      "Franco_Ceresa@aca.org.ar"
+    ]
+  }
+}
