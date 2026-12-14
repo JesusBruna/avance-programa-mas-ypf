@@ -89,8 +89,24 @@ def main():
     pts_hoy = {b: sum(f(r["puntos_obtenidos"]) or 0 for r in v) for b, v in d.items()}
     pts_proy = {b: sum(f(r["puntos_proyectados"]) or 0 for r in v) for b, v in d.items()}
     n_est = len(d)
-    prom_hoy = sum(pts_hoy.values()) / n_est
-    prom_proy = sum(pts_proy.values()) / n_est
+
+    def maximo(b, v):
+        """Puntos que la estación todavía puede sumar: 100 menos lo que no aplica (sin FULL, sin mix de diesel)
+        y menos lubricantes si ya cerró el pedido sin llegar al mínimo. Incógnito e imagen quedan incluidos."""
+        cod = b.split("-")[0]
+        tot = 0.0
+        for r in v:
+            c = r["concepto"]
+            if no_aplica(cod, c):
+                continue
+            if c == "lubricantes_m3" and LUB_CERRADO and (f(r["real"]) is None or f(r["obj_min"]) is None
+                                                          or f(r["real"]) < f(r["obj_min"])):
+                continue
+            tot += f(r["puntos_posibles"]) or 0
+        return tot
+
+    pts_max = {b: maximo(b, v) for b, v in d.items()}
+    pct_proy = {b: pts_proy[b] / pts_max[b] if pts_max[b] else 0 for b in d}
 
     def puesto(tabla, b):
         return 1 + sum(1 for x, v in tabla.items() if v > tabla[b] + 1e-9)
@@ -202,19 +218,18 @@ def main():
             otros.append("Todavía faltan la auditoría de imagen y la evaluación de cliente incógnito. Los mínimos son 80 % y 75 % "
                          "y son condición del programa, así que prolijidad, imagen y atención en la playa.")
 
-        ph, pp = puesto(pts_hoy, boca), puesto(pts_proy, boca)
-        comp_hoy = (f" Están en el {ordinal(ph)} lugar de las {n_est} estaciones ACA del programa "
-                    f"(el promedio de la red es {es(prom_hoy)})." if n_est > 1 else "")
-        comp_proy = (f", y quedarían en el {ordinal(pp)} lugar (el promedio proyectado de la red es {es(prom_proy)})"
-                     if n_est > 1 else "")
+        mx = pts_max[boca]
+        pp = puesto(pct_proy, boca)
+        lugar = f" Con eso quedarían en el {ordinal(pp)} lugar de las {n_est} estaciones ACA." if n_est > 1 else ""
+        pct = es(pct_proy[boca] * 100, 0)
         if fin_trim:
-            estimado = (f"Al {fecha[:5]} llevan {es(hoy)} puntos.{comp_hoy} Si siguen a este ritmo, el trimestre cerraría en "
-                        f"aprox. {es(proy)} puntos (sin contar lo que todavía no se mide){comp_proy}.")
+            estimado = (f"Al {fecha[:5]} llevan {es(hoy)} puntos de un máximo de {es(mx, 0)} que pueden sumar en el trimestre. "
+                        f"Si siguen a este ritmo, cerrarían en aprox. {es(proy)} puntos, el {pct} % de lo que pueden sumar.{lugar}")
         elif cerrado:
             estimado = f"Al {fecha[:5]} llevaban {es(hoy)} puntos y calculo que {mes} cerró en aprox. {es(proy)}"
         else:
-            estimado = (f"Al {fecha[:5]} llevan {es(hoy)} puntos.{comp_hoy} Si siguen a este ritmo, {mes} cerraría en "
-                        f"aprox. {es(proy)} puntos (sin contar lo que todavía no se mide){comp_proy}.")
+            estimado = (f"Al {fecha[:5]} llevan {es(hoy)} puntos de un máximo de {es(mx, 0)} que pueden sumar. "
+                        f"Si siguen a este ritmo, {mes} cerraría en aprox. {es(proy)} puntos, el {pct} % de lo que pueden sumar.{lugar}")
         L = [f"Asunto: Programa +YPF – {nombre} – Avance al {fecha[:5]}", "",
              "Hola, ¿cómo están?", "",
              f"Les paso el avance del +YPF al {fecha[:5]}.", "",
