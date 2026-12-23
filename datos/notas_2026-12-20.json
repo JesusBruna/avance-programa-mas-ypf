@@ -1,0 +1,11 @@
+{
+  "reclamos": {},
+  "extra_mail": {
+    "1080": "Los datos de Comidas y Café y de croselling siguen figurando al 28/11 (3.245 unidades). Ya se lo reclamé a YPF. Sigan empujando la tienda hasta fin de mes, que con lo vendido en diciembre deberían estar más cerca del mínimo (5.572 unidades).",
+    "1133": "Mix de Infinia en naftas: el tablero lo muestra en 19,9 %, igual al mínimo, pero le da 0 puntos, así que están apenas abajo. Con un poco más de Infinia en estos últimos días suman 7 puntos.",
+    "1240": "Diesel figura con 122 m3 igual que en el tablero anterior, aunque naftas sí se actualizó. Ya se lo consulté a YPF."
+  },
+  "extra_ypf": {
+    "1240": "Diesel: figura con 122 m3 tanto en el tablero del 15/12 como en el del 20/12, mientras que naftas sí avanzó (de 194 a 209 m3). Con el trimestre cerrando, ¿me confirman si hay algún problema con la carga del diesel de esta estación? El mínimo del trimestre es 144,9 m3."
+  }
+}
