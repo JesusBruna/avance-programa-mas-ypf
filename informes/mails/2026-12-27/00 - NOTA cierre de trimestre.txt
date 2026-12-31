@@ -1,0 +1,7 @@
+Los 14 borradores enviados a Outlook para este lote se reescribieron a pedido en formato
+"Cierre 4.º trimestre" (asunto "Programa +YPF – ACA X – Cierre 4.º trimestre"):
+- se quitó el "por día de acá a fin de diciembre";
+- secciones: Lo que se logró / Lo que dependía de los últimos días / Lo que quedó abajo del mínimo /
+  Auditorías / Para el próximo trimestre;
+- Gualeguaychú: se menciona el reclamo por la tienda cerrada por nueva imagen.
+Los .txt de esta carpeta son la versión previa generada por mails_estaciones.py; la versión final está en Outlook.
